@@ -19,6 +19,18 @@ import render  # noqa: E402
 
 
 class TestXhsVisualCardsRender(unittest.TestCase):
+    def test_gallery_food_example(self) -> None:
+        spec = json.loads(
+            (EXAMPLES_DIR / "gallery_food_anti_inflammatory.json").read_text(encoding="utf-8")
+        )
+        html_out, w, h = render.build_html(spec, base_dir=EXAMPLES_DIR)
+        self.assertEqual((w, h), (1080, 1440))
+        self.assertIn("黄金食材搭档", html_out)
+        self.assertIn("番茄 + 橄榄油", html_out)
+        self.assertIn("#fcfcfc", html_out)
+        self.assertIn("HannotateSC-W7", html_out)
+        self.assertIn('<span class="mh-topic">天然食材搭配</span>', html_out)
+
     def test_medical_poster_example(self) -> None:
         spec = json.loads((EXAMPLES_DIR / "medical_poster_coffee.json").read_text(encoding="utf-8"))
         html_out, w, h = render.build_html(spec, base_dir=EXAMPLES_DIR)

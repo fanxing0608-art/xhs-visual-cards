@@ -21,14 +21,15 @@ Hybrid visual card engine designed for Xiaohongshu (Rednote) and cross-platform 
 
 ## Built-in Themes & Ratios
 
-Load [references/themes-and-palettes.md](./references/themes-and-palettes.md) for full color tokens and JSON schemas.
+Load [references/themes-and-palettes.md](./references/themes-and-palettes.md) for full color tokens and JSON schemas. All Xiaohongshu themes default to a **de-boxed Clean Gallery White (`#FCFCFC`)** editorial aesthetic with **hand-lettered Hannotate SC typography**, **Pine Green (`#146350`) brand header + Coral-Orange (`#EA582A`) highlighted topic**, thin hairline dividers, and zero nested AI card frames or heavy solid pill bars.
 
 | Theme ID | Output Ratio (2x Retina) | Best For | Visual Structure |
 |---|---|---|---|
-| `medical-poster` | `1080×2000` (`2160×4000`) | In-depth medium posts, step-by-step science & health guides | Warm cream header + dual-color display title + custom hero art + coral/blue/green modular white cards + 2-column comparison + 01–04 numbered grid |
-| `mint-card` | `1080×1440` 3:4 (`2160×2880`) | High-frequency short posts, single-point data contrasts | Fresh mint-teal gradient + white-stroked headline + capsule subhead + non-overlapping stat badges over full 2D/sketch art + 3 pastel action pills |
-| `editorial-cover` | `1080×1440` (3:4), `1500×600` (5:2 X Articles), `1600×900` (16:9) | Long-form article covers (X Articles & Xiaohongshu) | Seamless warm-ivory alpha-masked blend over text-free 3D cutaway art + calligraphic display title + muted accent emphasis |
-| `swiss-compare` | `1080×1440` 3:4 (`2160×2880`) | Fast A/B myth-vs-fact or product comparisons (zero AI art needed) | High-contrast Swiss grid + crisp two-column positive/caution contrast cards + dark bottom action bar |
+| `gallery-food` | `1080×1440` 3:4 (`2160×2880`) | Food pairings, ingredient guides, anti-inflammatory plates | Frameless `#FCFCFC` gallery white + dual-color masthead + centered overhead white porcelain real-food platter + numbered side callouts |
+| `medical-poster` | `1080×2000` (`2160×4000`) | In-depth medium posts, step-by-step science & health guides | De-boxed `#FCFCFC` editorial journal + hand-lettered display title + frameless hero art + hairline sections (`01`/`02`/`03`) + watercolor-halo 2-column comparison + open 2×2 action tips |
+| `mint-card` | `1080×1440` 3:4 (`2160×2880`) | High-frequency short posts, single-point data contrasts | De-boxed `#FCFCFC` canvas + hand-lettered headline + hairline-divided A/B stats over seamless 2D/watercolor art + open 3-column action steps |
+| `editorial-cover` | `1080×1440` (3:4), `1500×600` (5:2 X Articles), `1600×900` (16:9) | Long-form article covers (X Articles & Xiaohongshu) | Gallery-white `#FCFCFC` hand-lettered 3D cover for Xiaohongshu 3:4; warm-ivory alpha-masked Weibei 3D masthead for X Articles 5:2 / 16:9 |
+| `swiss-compare` | `1080×1440` 3:4 (`2160×2880`) | Fast A/B myth-vs-fact or habit comparisons (zero AI art needed) | De-boxed `#FCFCFC` editorial split grid + highlighter tags + dashed verdicts + pine-green left-bar takeaway |
 
 ## Standard Workflow
 
@@ -45,11 +46,11 @@ Load [references/themes-and-palettes.md](./references/themes-and-palettes.md) fo
 Read [references/illustration-prompts.md](./references/illustration-prompts.md) before prompting any image backend.
 
 - Always enforce **zero text, zero letters, zero numbers, zero watermarks**.
-- Match the illustration's solid background hex to the target container slot so it embeds with zero hard border:
-  - `medical-poster` hero art: `#faf9f4` (1:1)
-  - `medical-poster` left/right comparison icons: `#f1f7f3` (mint) / `#fef3ed` (peach) (1:1)
-  - `mint-card` center illustration: `#f7f3e7` warm sketchbook paper (3:4 or 4:3 with clean center framing)
-  - `editorial-cover` 3D visual: `#f3efe4`–`#e6dcc8` warm ivory studio lighting (3:4 for Xiaohongshu, 16:9 horizontal for X Articles 5:2)
+- Match the visual asset's solid background hex to `#ffffff` / `#fcfcfc` so `mix-blend-mode: multiply` fuses edges cleanly into the gallery-white page:
+  - `gallery-food` overhead plate photo: pure seamless `#fcfcfc` studio white (3:4 vertical)
+  - `medical-poster` hero art & left/right spot icons: pure `#ffffff` / `#fcfcfc` (1:1 square)
+  - `mint-card` center illustration: pure `#ffffff` paper backdrop (1:1 or 4:3 with clean centered composition)
+  - `editorial-cover` 3D visual: clean bright studio backdrop (`3:4` vertical for Xiaohongshu; warm ivory `16:9` horizontal for X Articles `5:2`)
 
 ### 3. Build Spec JSON & Render 2x Retina PNG
 

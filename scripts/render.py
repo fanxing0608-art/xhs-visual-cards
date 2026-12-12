@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Zero-dependency JSON -> HTML -> 2x Retina PNG renderer for xhs-visual-cards.
 
-Supports 4 built-in themes:
-  - medical-poster   (1080x2000 modular health/science long-scroll infographic)
-  - mint-card        (1080x1440 3:4 fresh mint visual contrast card)
+Locked clean gallery-white editorial aesthetic (#FCFCFC) with zero nested AI card boxes,
+hand-lettered Hannotate SC typography, Pine Green (#146350) brand headers paired with
+Coral-Orange (#EA582A) highlighter topic accents, and crisp hairline layout rhythm.
+
+Supports 5 built-in themes:
+  - gallery-food     (1080x1440 3:4 frameless studio food/ingredient plate atlas)
+  - medical-poster   (1080x2000 de-boxed editorial science/health long-scroll guide)
+  - mint-card        (1080x1440 3:4 de-boxed visual contrast card)
+  - swiss-compare    (1080x1440 3:4 zero-illustration editorial A/B comparison card)
   - editorial-cover  (5x2 X Articles 1500x600 / 16x9 1600x900 / 3x4 1080x1440)
-  - swiss-compare    (1080x1440 3:4 zero-illustration Swiss A/B comparison card)
 """
 
 from __future__ import annotations
@@ -21,10 +26,11 @@ from pathlib import Path
 from typing import Any
 
 SUPPORTED_THEMES = (
+    "gallery-food",
     "medical-poster",
     "mint-card",
-    "editorial-cover",
     "swiss-compare",
+    "editorial-cover",
 )
 
 EDITORIAL_VARIANTS: dict[str, tuple[int, int]] = {
@@ -32,6 +38,24 @@ EDITORIAL_VARIANTS: dict[str, tuple[int, int]] = {
     "16x9": (1600, 900),
     "3x4": (1080, 1440),
 }
+
+# Locked Xiaohongshu clean gallery-white editorial palette
+XHS_BG = "#fcfcfc"
+XHS_LINE = "#e5e7eb"
+XHS_LINE_LIGHT = "#eef0f3"
+XHS_PRIMARY = "#146350"
+XHS_ACCENT = "#ea582a"
+XHS_RED = "#d93829"
+XHS_BLUE = "#2b6cb0"
+XHS_INK = "#182026"
+XHS_BODY = "#475569"
+XHS_BODY_DARK = "#334155"
+XHS_MUTED = "#94a3b8"
+XHS_BRAND_FOOT = "#64748b"
+
+FONT_DISPLAY = "'HannotateBold', 'PingFang SC', 'Noto Sans CJK SC', -apple-system, sans-serif"
+FONT_HAND = "'HannotateReg', 'HiraW3', 'PingFang SC', 'Noto Sans CJK SC', -apple-system, sans-serif"
+FONT_CLEAN = "'HiraW3', 'PingFang SC', 'Noto Sans CJK SC', -apple-system, sans-serif"
 
 
 def esc(value: Any) -> str:
@@ -64,22 +88,24 @@ def _find_font_file(patterns: tuple[str, ...]) -> Path | None:
 
 
 def build_font_faces() -> str:
-    """Generate @font-face declarations for discovered local CJK display fonts."""
-    font_specs = (
-        ("WeibeiCustom", ("weibeisc-bold.otf", "weibeisc"), "opentype", "700"),
-        ("YuantiCustom", ("yuanti.ttc", "yuanti"), "truetype", "700"),
-        ("LantingCustom", ("lantinghei.ttc", "lantinghei"), "truetype", "700"),
-        ("PingFangCustom", ("pingfang.ttc", "notosanscjk"), "truetype", "400"),
-    )
-    rules: list[str] = []
-    for family, patterns, fmt, weight in font_specs:
-        found = _find_font_file(patterns)
-        if found is not None:
-            uri = found.resolve().as_uri()
-            rules.append(
-                f"@font-face {{ font-family: '{family}'; "
-                f"src: url('{uri}') format('{fmt}'); font-weight: {weight}; }}"
-            )
+    """Generate @font-face declarations using exact PostScript local() resolution."""
+    rules: list[str] = [
+        "@font-face { font-family: 'HannotateBold'; src: local('HannotateSC-W7'), local('Hannotate SC Bold'); }",
+        "@font-face { font-family: 'HannotateReg'; src: local('HannotateSC-W5'), local('Hannotate SC Regular'); }",
+        "@font-face { font-family: 'HiraW6'; src: local('HiraginoSansGB-W6'), local('Hiragino Sans GB W6'); }",
+        "@font-face { font-family: 'HiraW3'; src: local('HiraginoSansGB-W3'), local('Hiragino Sans GB W3'); }",
+        "@font-face { font-family: 'SongtiBlack'; src: local('STSongti-SC-Black'), local('Songti SC Black'); }",
+    ]
+    weibei = _find_font_file(("weibeisc-bold.otf", "weibeisc"))
+    if weibei is not None:
+        rules.append(
+            f"@font-face {{ font-family: 'WeibeiCustom'; "
+            f"src: local('WeibeiSC-Bold'), url('{weibei.resolve().as_uri()}') format('opentype'); font-weight: 700; }}"
+        )
+    else:
+        rules.append(
+            "@font-face { font-family: 'WeibeiCustom'; src: local('WeibeiSC-Bold'), local('Weibei SC Bold'); font-weight: 700; }"
+        )
     return "\n  ".join(rules)
 
 
@@ -140,11 +166,257 @@ def _format_body_with_highlight(body: str, highlight: str) -> str:
     return escaped_body
 
 
+def _split_brand_topic(
+    raw_brand: str | None,
+    raw_topic: str | None = None,
+    default_brand: str = "循证营养手帐",
+) -> tuple[str, str]:
+    """Split masthead into (brand, topic) for Pine-Green brand + Coral-Orange topic styling."""
+    brand_str = str(raw_brand or "").strip()
+    topic_str = str(raw_topic or "").strip()
+    if brand_str and topic_str:
+        return brand_str, topic_str
+    if brand_str and "·" in brand_str:
+        left, right = brand_str.split("·", 1)
+        return left.strip(), right.strip()
+    if brand_str:
+        return brand_str, topic_str
+    return default_brand, topic_str
+
+
+def _render_masthead_html(brand: str, topic: str, right_tag: str) -> str:
+    """Render unified Scheme-2 masthead: Pine-Green brand + Coral-Orange highlighted topic."""
+    topic_part = (
+        f'<span class="mh-sep">·</span><span class="mh-topic">{esc(topic)}</span>'
+        if topic
+        else ""
+    )
+    return (
+        '<div class="masthead">'
+        f'<div class="mh-left"><span class="mh-brand">{esc(brand)}</span>{topic_part}</div>'
+        f'<span class="mh-tag">{esc(right_tag)}</span>'
+        "</div>"
+    )
+
+
+MASTHEAD_CSS = f"""
+  .masthead {{
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding-bottom: 14px; border-bottom: 1.5px solid {XHS_LINE};
+    font-family: {FONT_DISPLAY}; font-size: 22px; letter-spacing: 0.06em;
+  }}
+  .mh-left {{ display: inline-flex; align-items: baseline; flex-wrap: nowrap; }}
+  .mh-brand {{ color: {XHS_PRIMARY}; }}
+  .mh-sep {{ color: {XHS_MUTED}; margin: 0 10px; font-weight: 400; }}
+  .mh-topic {{
+    color: {XHS_ACCENT}; font-family: {FONT_DISPLAY};
+    background: linear-gradient(transparent 62%, rgba(234, 88, 42, 0.13) 62%);
+    padding: 0 6px 2px;
+  }}
+  .mh-tag {{
+    color: {XHS_MUTED}; font-family: {FONT_HAND}; font-size: 20px; letter-spacing: 0.08em;
+  }}
+"""
+
+
+def render_gallery_food(
+    spec: dict[str, Any], base_dir: Path | None, font_css: str
+) -> tuple[str, int, int]:
+    """Frameless pure gallery-white food & ingredient plate atlas (3:4)."""
+    width = int(spec.get("width", 1080))
+    height = int(spec.get("height", 1440))
+    bg = esc(spec.get("bg_color", XHS_BG))
+
+    brand, topic = _split_brand_topic(
+        spec.get("brand") or spec.get("kicker"),
+        spec.get("topic"),
+        default_brand="循证营养手帐",
+    )
+    masthead_html = _render_masthead_html(
+        brand, topic, str(spec.get("top_tag", "食材搭配图鉴"))
+    )
+
+    plate_uri = resolve_image_uri(spec.get("plate_image"), base_dir)
+    plate_scale = float(spec.get("plate_scale", 1.24))
+    plate_html = (
+        f'<div class="plate-wrap"><img src="{esc(plate_uri)}" /></div>'
+        if plate_uri
+        else '<div class="plate-wrap empty"></div>'
+    )
+
+    legend_colors = (XHS_PRIMARY, XHS_ACCENT, XHS_RED, XHS_BLUE, "#7c5cbf")
+    legends_parts: list[str] = []
+    for idx, item in enumerate(spec.get("legends", [])):
+        dot_color = legend_colors[idx % len(legend_colors)]
+        legends_parts.append(
+            f'<span class="lg-item"><span class="lg-dot" style="background:{dot_color}"></span>'
+            f"{esc(item)}</span>"
+        )
+    legends_html = "".join(legends_parts)
+
+    dot_palette = (XHS_PRIMARY, XHS_ACCENT, XHS_BLUE, XHS_RED, "#7c5cbf", "#c97a16")
+
+    def _render_side_items(items: list[dict[str, Any]], offset: int) -> str:
+        parts: list[str] = []
+        for idx, entry in enumerate(items):
+            color = dot_palette[(idx + offset) % len(dot_palette)]
+            num = esc(entry.get("num", str(idx + offset + 1)))
+            badge_html = (
+                f'<div class="item-badge" style="color:{color};'
+                f'background:linear-gradient(transparent 58%, {color}20 58%);">'
+                f'{esc(entry.get("badge", ""))}</div>'
+                if entry.get("badge")
+                else ""
+            )
+            parts.append(
+                '<div class="atlas-item">'
+                f'<div class="item-head"><span class="item-num" style="color:{color}">0{num}</span>'
+                f'<span class="item-title">{esc(entry.get("title", ""))}</span></div>'
+                f"{badge_html}"
+                f'<div class="item-desc">{esc(entry.get("desc", ""))}</div>'
+                "</div>"
+            )
+        return "".join(parts)
+
+    left_items = _render_side_items(list(spec.get("left_items", [])), 0)
+    right_items = _render_side_items(
+        list(spec.get("right_items", [])), len(spec.get("left_items", []))
+    )
+
+    notes_parts: list[str] = []
+    for note in spec.get("bottom_notes", []):
+        notes_parts.append(
+            '<div class="bn-item">'
+            f'<div class="bn-title">{esc(note.get("title", ""))}</div>'
+            f'<div class="bn-desc">{esc(note.get("desc", ""))}</div>'
+            "</div>"
+        )
+    notes_html = "".join(notes_parts)
+
+    html_doc = f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  {font_css}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{
+    width: {width}px; height: {height}px; overflow: hidden;
+    background: {bg}; color: {XHS_INK};
+    font-family: {FONT_HAND};
+    padding: 46px 46px 40px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }}
+  {MASTHEAD_CSS}
+  .header {{ text-align: center; margin-top: 18px; }}
+  h1 {{
+    font-family: {FONT_DISPLAY};
+    font-size: 72px; line-height: 1.2; font-weight: 400; color: {XHS_INK}; letter-spacing: 0.03em;
+  }}
+  .accent {{ color: {XHS_ACCENT}; }}
+  .sub {{
+    margin-top: 10px; display: inline-flex; align-items: center; gap: 16px;
+    font-family: {FONT_HAND}; font-size: 24px; color: {XHS_BODY}; letter-spacing: 0.05em;
+  }}
+  .sub::before, .sub::after {{ content: ""; width: 30px; height: 1px; background: #cbd5e1; }}
+  .legends {{ margin-top: 14px; display: flex; justify-content: center; gap: 22px; flex-wrap: wrap; }}
+  .lg-item {{
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: {FONT_DISPLAY}; font-size: 19px; color: {XHS_BODY};
+  }}
+  .lg-dot {{ width: 10px; height: 10px; border-radius: 50%; }}
+  .atlas-grid {{
+    margin-top: 16px; display: grid; grid-template-columns: 232px 1fr 232px; gap: 14px;
+    align-items: center; flex: 1;
+  }}
+  .side-col {{ display: flex; flex-direction: column; gap: 26px; }}
+  .atlas-item {{ display: flex; flex-direction: column; gap: 6px; }}
+  .item-head {{ display: flex; align-items: baseline; gap: 8px; }}
+  .item-num {{
+    font-family: {FONT_DISPLAY}; font-size: 24px; line-height: 1; flex-shrink: 0;
+  }}
+  .item-title {{
+    font-family: {FONT_DISPLAY}; font-size: 23px; color: {XHS_INK};
+    line-height: 1.25; white-space: nowrap;
+  }}
+  .item-badge {{
+    align-self: flex-start; padding: 0 6px 2px;
+    font-family: {FONT_DISPLAY}; font-size: 17px; white-space: nowrap;
+  }}
+  .item-desc {{ font-family: {FONT_HAND}; font-size: 19px; line-height: 1.54; color: {XHS_BODY}; }}
+  .plate-wrap {{
+    width: 100%; height: 630px; display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    -webkit-mask-image: radial-gradient(ellipse 94% 90% at 50% 50%, #000 76%, transparent 98%);
+    mask-image: radial-gradient(ellipse 94% 90% at 50% 50%, #000 76%, transparent 98%);
+  }}
+  .plate-wrap img {{
+    width: 100%; height: 100%; object-fit: cover; object-position: center 50%;
+    transform: scale({plate_scale});
+    mix-blend-mode: multiply; filter: brightness(1.08) contrast(1.08);
+  }}
+  .bottom-grid {{
+    margin-top: 12px; padding-top: 20px; border-top: 1.5px solid {XHS_LINE};
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 36px;
+  }}
+  .bn-item {{ display: flex; flex-direction: column; gap: 6px; }}
+  .bn-title {{
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: {FONT_DISPLAY}; font-size: 22px; color: {XHS_PRIMARY};
+  }}
+  .bn-title::before {{ content: ""; width: 4px; height: 18px; background: {XHS_PRIMARY}; border-radius: 2px; }}
+  .bn-desc {{ font-family: {FONT_HAND}; font-size: 19px; line-height: 1.55; color: {XHS_BODY}; }}
+  .footer {{
+    margin-top: 16px; padding-top: 12px; border-top: 1px solid {XHS_LINE_LIGHT};
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: {FONT_CLEAN}; font-size: 18px; color: {XHS_MUTED};
+  }}
+  .foot-brand {{ font-family: {FONT_DISPLAY}; font-size: 19px; color: {XHS_BRAND_FOOT}; letter-spacing: 0.05em; }}
+</style>
+</head>
+<body>
+  <div>
+    {masthead_html}
+    <div class="header">
+      <h1>{esc(spec.get("title_prefix", ""))}<span class="accent">{esc(spec.get("title_accent", ""))}</span>{esc(spec.get("title_suffix", ""))}</h1>
+      <div class="sub">{esc(spec.get("subtitle", ""))}</div>
+      <div class="legends">{legends_html}</div>
+    </div>
+  </div>
+  <div class="atlas-grid">
+    <div class="side-col">{left_items}</div>
+    {plate_html}
+    <div class="side-col">{right_items}</div>
+  </div>
+  <div>
+    <div class="bottom-grid">{notes_html}</div>
+    <div class="footer">
+      <span>{esc(spec.get("footer_left", ""))}</span>
+      <span class="foot-brand">{esc(spec.get("footer_right", ""))}</span>
+    </div>
+  </div>
+</body>
+</html>
+"""
+    return html_doc, width, height
+
+
 def render_medical_poster(
     spec: dict[str, Any], base_dir: Path | None, font_css: str
 ) -> tuple[str, int, int]:
+    """De-boxed editorial gallery-white long-scroll health/science infographic."""
     width = int(spec.get("width", 1080))
     height = int(spec.get("height", 2000))
+    bg = esc(spec.get("bg_color", XHS_BG))
+
+    brand, topic = _split_brand_topic(
+        spec.get("brand"),
+        spec.get("topic"),
+        default_brand="循证营养手帐",
+    )
+    masthead_html = _render_masthead_html(
+        brand, topic, str(spec.get("top_tag", "一图看懂 · 科普图鉴"))
+    )
 
     hero_uri = resolve_image_uri(spec.get("hero_image"), base_dir)
     hero_art_html = (
@@ -157,38 +429,46 @@ def render_medical_poster(
     intro_body_html = _format_body_with_highlight(
         str(intro.get("body", "")), str(intro.get("highlight", ""))
     )
-    chips_html_parts: list[str] = []
+    chips_parts: list[str] = []
     for idx, chip in enumerate(intro.get("chips", [])):
-        cls = "chip" if idx == 0 else "chip neutral"
-        chips_html_parts.append(f'<span class="{cls}">{esc(chip)}</span>')
-    chips_html = "".join(chips_html_parts)
+        cls = "red" if idx == 0 else "green"
+        chips_parts.append(
+            f'<span class="meta-item {cls}"><span class="meta-dot"></span>{esc(chip)}</span>'
+        )
+    chips_html = "".join(chips_parts)
 
     compare = spec.get("compare_module", {})
     left = compare.get("left", {})
     right = compare.get("right", {})
-    left_uri = resolve_image_uri(left.get("image"), base_dir)
-    right_uri = resolve_image_uri(right.get("image"), base_dir)
+    left_img = resolve_image_uri(left.get("image"), base_dir)
+    right_img = resolve_image_uri(right.get("image"), base_dir)
     left_icon = (
-        f'<div class="c-icon"><img src="{esc(left_uri)}" /></div>' if left_uri else ""
+        f'<div class="c-art"><img src="{esc(left_img)}" /></div>' if left_img else ""
     )
     right_icon = (
-        f'<div class="c-icon"><img src="{esc(right_uri)}" /></div>' if right_uri else ""
+        f'<div class="c-art"><img src="{esc(right_img)}" /></div>' if right_img else ""
     )
 
     tips = spec.get("tips_module", {})
     tip_classes = ("t1", "t2", "t3", "t4")
-    tips_parts: list[str] = []
-    for idx, item in enumerate(tips.get("items", [])):
-        cls = tip_classes[idx % len(tip_classes)]
+    tip_parts: list[str] = []
+    for idx, item in enumerate(tips.get("items", [])[:4]):
+        cls = tip_classes[idx % 4]
         num = esc(item.get("num", f"{idx + 1:02d}"))
-        tips_parts.append(
+        tip_parts.append(
             f'<div class="tip-item {cls}">'
-            f'<span class="t-num">{num}</span>'
-            f'<div><div class="t-title">{esc(item.get("title", ""))}</div>'
-            f'<div class="t-desc">{esc(item.get("desc", ""))}</div></div>'
-            f"</div>"
+            f'<div class="tip-head"><span class="tip-num">{num}</span>'
+            f'<span class="tip-title">{esc(item.get("title", ""))}</span></div>'
+            f'<div class="tip-desc">{esc(item.get("desc", ""))}</div>'
+            "</div>"
         )
-    tips_html = "".join(tips_parts)
+    tips_html = "".join(tip_parts)
+
+    footer_brand = str(spec.get("footer_right", "")).strip()
+    footer_right_html = (
+        f'<span class="foot-brand">{esc(footer_brand)}</span>' if footer_brand else ""
+    )
+    footer_bar_cls = "foot-bar" if footer_brand else "foot-bar single"
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -198,171 +478,182 @@ def render_medical_poster(
   {font_css}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
-    width: {width}px; height: {height}px; overflow: hidden; position: relative;
-    background: #faf9f4;
-    font-family: 'PingFangCustom', 'Noto Sans CJK SC', -apple-system, sans-serif;
-    color: #24292e;
-    padding: 42px 48px 46px;
+    width: {width}px; height: {height}px; overflow: hidden;
+    background: {bg}; color: {XHS_INK};
+    font-family: {FONT_HAND};
+    padding: 52px 66px 46px;
     display: flex; flex-direction: column; justify-content: space-between;
   }}
-  .corner-top {{
-    position: absolute; top: 0; left: 0; width: 320px; height: 110px;
-    background: linear-gradient(135deg, #f9d1bc 0%, rgba(249,209,188,0) 72%);
-    border-bottom-right-radius: 100%; pointer-events: none;
-  }}
-  .corner-bottom {{
-    position: absolute; bottom: 0; right: 0; width: 420px; height: 130px;
-    background: linear-gradient(315deg, #f9d1bc 0%, rgba(249,209,188,0) 72%);
-    border-top-left-radius: 100%; pointer-events: none;
-  }}
-  .top-row {{
-    display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2;
-  }}
-  .brand {{
-    display: inline-flex; align-items: center; gap: 12px;
-    font-size: 22px; font-weight: 700; color: #3a3f45; letter-spacing: 0.05em;
-  }}
-  .brand-mark {{
-    width: 34px; height: 34px; border-radius: 50%; background: #262b30; color: #fff;
-    display: inline-flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800;
-  }}
-  .top-tag {{
-    background: #ffffff; border: 2px solid #eb6e44; color: #d9552b;
-    padding: 7px 22px; border-radius: 999px; font-size: 21px; font-weight: 700; letter-spacing: 0.06em;
-  }}
+  {MASTHEAD_CSS}
   .hero {{
-    margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 20px;
-    position: relative; z-index: 2;
+    margin-top: 24px; display: flex; align-items: center; justify-content: space-between; gap: 24px;
   }}
   .hero-left {{ flex: 1; }}
   h1 {{
-    font-family: 'YuantiCustom', 'LantingCustom', 'PingFangCustom', sans-serif;
-    font-size: 62px; line-height: 1.24; font-weight: 900; letter-spacing: 0.01em;
+    font-family: {FONT_DISPLAY};
+    font-size: 70px; line-height: 1.24; font-weight: 400; letter-spacing: 0.03em;
     white-space: nowrap;
   }}
-  .t-dark {{ color: #1f2428; display: block; }}
-  .t-orange {{ color: #e8622a; display: block; margin-top: 8px; }}
+  .t-dark {{ color: {XHS_INK}; display: block; }}
+  .t-orange {{ color: {XHS_ACCENT}; display: block; margin-top: 6px; }}
   .hero-sub {{
-    margin-top: 22px; display: inline-block;
-    padding: 9px 0; border-top: 2px solid rgba(31, 36, 40, 0.16); border-bottom: 2px solid rgba(31, 36, 40, 0.16);
-    font-size: 24px; font-weight: 600; color: #4a5159; letter-spacing: 0.06em;
+    margin-top: 22px; display: inline-flex; align-items: center; gap: 14px;
+    font-family: {FONT_HAND}; font-size: 25px; color: {XHS_BODY}; letter-spacing: 0.05em;
   }}
-  .hero-art {{ width: 320px; height: 320px; flex-shrink: 0; overflow: hidden; }}
-  .hero-art img {{ width: 100%; height: 100%; object-fit: contain; transform: scale(1.08); }}
-  .modules {{ display: flex; flex-direction: column; gap: 26px; position: relative; z-index: 2; margin-top: 8px; }}
-  .mod-card {{
-    background: #ffffff; border-radius: 24px; overflow: hidden;
-    border: 2px solid #ece8df; box-shadow: 0 10px 26px rgba(45, 38, 30, 0.05);
+  .hero-sub::before {{ content: ""; width: 26px; height: 2px; background: {XHS_PRIMARY}; border-radius: 2px; }}
+  .hero-art {{
+    width: 310px; height: 310px; flex-shrink: 0; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
   }}
-  .mod-head {{
-    padding: 15px 30px; color: #ffffff; font-size: 27px; font-weight: 800; letter-spacing: 0.06em;
-    display: flex; align-items: center; gap: 12px;
+  .hero-art img {{
+    width: 100%; height: 100%; object-fit: contain;
+    mix-blend-mode: multiply; filter: brightness(1.06) contrast(1.06); transform: scale(1.08);
   }}
-  .mod-head::before {{ content: "◆"; font-size: 18px; opacity: 0.85; }}
-  .mod-head.orange {{ background: linear-gradient(90deg, #ee6f36 0%, #f58c4e 100%); }}
-  .mod-head.blue {{ background: linear-gradient(90deg, #4b6fb8 0%, #6288d2 100%); }}
-  .mod-head.green {{ background: linear-gradient(90deg, #3e9970 0%, #52b285 100%); }}
-  .mod-body {{ padding: 26px 30px 28px; }}
-  .m1-text {{ font-size: 25px; line-height: 1.66; color: #343a40; font-weight: 500; }}
-  .m1-text strong {{ color: #d65221; font-weight: 800; }}
-  .m1-chips {{ margin-top: 18px; display: flex; gap: 16px; flex-wrap: wrap; }}
-  .chip {{
-    background: #fff4ec; border: 1.5px solid #f7cfb8; color: #c74b1e;
-    padding: 8px 20px; border-radius: 999px; font-size: 21px; font-weight: 700;
+  .section {{ padding-top: 30px; border-top: 1.5px solid #e8ecf0; }}
+  .sec-head {{ display: flex; align-items: baseline; gap: 14px; margin-bottom: 20px; }}
+  .sec-num {{ font-family: {FONT_DISPLAY}; font-size: 32px; line-height: 1; }}
+  .sec-num.orange {{ color: {XHS_ACCENT}; }}
+  .sec-num.green {{ color: {XHS_PRIMARY}; }}
+  .sec-num.blue {{ color: {XHS_BLUE}; }}
+  .sec-title {{
+    font-family: {FONT_DISPLAY}; font-size: 31px; color: {XHS_INK}; letter-spacing: 0.04em;
+    padding: 0 8px 3px;
   }}
-  .chip.neutral {{ background: #f2f5fa; border-color: #d3dff2; color: #385898; }}
-  .compare-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }}
-  .c-box {{
-    border-radius: 20px; padding: 20px 22px 22px;
-    display: flex; flex-direction: column; align-items: center; text-align: center;
+  .sec-title.hl-orange {{ background: linear-gradient(transparent 64%, rgba(234, 88, 42, 0.13) 64%); }}
+  .sec-title.hl-green {{ background: linear-gradient(transparent 64%, rgba(20, 99, 80, 0.13) 64%); }}
+  .sec-title.hl-blue {{ background: linear-gradient(transparent 64%, rgba(43, 108, 176, 0.12) 64%); }}
+  .mech-text {{
+    font-family: {FONT_HAND}; font-size: 26px; line-height: 1.72; color: {XHS_BODY_DARK}; letter-spacing: 0.02em;
   }}
-  .c-box.good {{ background: #f1f7f3; border: 2px solid #bfe2cd; }}
-  .c-box.warn {{ background: #fef3ed; border: 2px solid #f7cab5; }}
-  .c-pill {{ padding: 6px 20px; border-radius: 999px; font-size: 20px; font-weight: 800; color: #fff; letter-spacing: 0.06em; }}
-  .c-box.good .c-pill {{ background: #36936a; }}
-  .c-box.warn .c-pill {{ background: #e05d31; }}
-  .c-icon {{ width: 250px; height: 240px; margin: 12px 0 10px; overflow: hidden; border-radius: 16px; }}
-  .c-icon img {{ width: 100%; height: 100%; object-fit: contain; transform: scale(1.18); }}
-  .c-title {{ font-size: 28px; font-weight: 800; color: #1f2428; margin-bottom: 6px; }}
-  .c-methods {{ font-size: 21px; font-weight: 700; margin-bottom: 12px; }}
-  .c-box.good .c-methods {{ color: #2b7b57; }}
-  .c-box.warn .c-methods {{ color: #c94c23; }}
-  .c-desc {{ font-size: 22px; line-height: 1.56; color: #444b52; text-align: left; }}
-  .tips-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }}
-  .tip-item {{ border-radius: 18px; padding: 20px 22px; display: flex; align-items: flex-start; gap: 16px; }}
-  .tip-item.t1 {{ background: #eef8f2; }}
-  .tip-item.t2 {{ background: #eef4fc; }}
-  .tip-item.t3 {{ background: #fff7e6; }}
-  .tip-item.t4 {{ background: #f4f1fb; }}
-  .t-num {{
-    width: 44px; height: 44px; border-radius: 50%; color: #fff; font-size: 21px; font-weight: 800;
-    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;
+  .mech-text strong {{
+    font-family: {FONT_DISPLAY}; font-weight: 400; color: {XHS_RED};
+    background: linear-gradient(transparent 65%, rgba(217, 56, 41, 0.12) 65%);
+    padding: 0 4px;
   }}
-  .t1 .t-num {{ background: #47a379; }}
-  .t2 .t-num {{ background: #5079c7; }}
-  .t3 .t-num {{ background: #e69d2c; }}
-  .t4 .t-num {{ background: #816cc7; }}
-  .t-title {{ font-size: 24px; font-weight: 800; color: #1f2428; margin-bottom: 6px; }}
-  .t-desc {{ font-size: 21px; line-height: 1.5; color: #4c535b; }}
-  .footer {{ margin-top: 16px; text-align: center; position: relative; z-index: 2; }}
-  .foot-slogan {{ font-size: 26px; font-weight: 800; color: #d65827; letter-spacing: 0.08em; margin-bottom: 8px; }}
-  .foot-cite {{ font-size: 19px; color: #7b8085; letter-spacing: 0.03em; }}
+  .meta-notes {{ margin-top: 20px; display: flex; flex-wrap: wrap; gap: 28px; align-items: center; }}
+  .meta-item {{
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: {FONT_DISPLAY}; font-size: 22px; letter-spacing: 0.03em;
+  }}
+  .meta-item.red {{ color: #c83e2b; }}
+  .meta-item.green {{ color: {XHS_PRIMARY}; }}
+  .meta-dot {{ width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }}
+  .meta-item.red .meta-dot {{ background: {XHS_ACCENT}; }}
+  .meta-item.green .meta-dot {{ background: {XHS_PRIMARY}; }}
+  .compare-grid {{
+    display: grid; grid-template-columns: 1fr 1px 1fr; gap: 38px; align-items: start;
+    padding-top: 6px;
+  }}
+  .v-divider {{ width: 1px; height: 100%; min-height: 450px; background: #e8ecf0; }}
+  .c-col {{ display: flex; flex-direction: column; align-items: center; text-align: center; }}
+  .c-kicker {{
+    font-family: {FONT_DISPLAY}; font-size: 23px; letter-spacing: 0.06em; padding: 2px 14px 4px;
+  }}
+  .c-col.good .c-kicker {{
+    color: {XHS_PRIMARY}; background: linear-gradient(transparent 58%, rgba(20, 99, 80, 0.14) 58%);
+  }}
+  .c-col.warn .c-kicker {{
+    color: {XHS_RED}; background: linear-gradient(transparent 58%, rgba(217, 56, 41, 0.13) 58%);
+  }}
+  .c-art {{
+    width: 268px; height: 268px; margin: 16px 0 12px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 58%, transparent 74%);
+    mask-image: radial-gradient(circle at 50% 50%, #000 58%, transparent 74%);
+  }}
+  .c-art img {{
+    width: 100%; height: 100%; object-fit: contain;
+    mix-blend-mode: multiply; filter: brightness(1.04) contrast(1.04); transform: scale(1.14);
+  }}
+  .c-title {{ font-family: {FONT_DISPLAY}; font-size: 32px; color: {XHS_INK}; margin-bottom: 6px; }}
+  .c-methods {{ font-family: {FONT_DISPLAY}; font-size: 22px; margin-bottom: 14px; letter-spacing: 0.04em; }}
+  .c-col.good .c-methods {{ color: {XHS_PRIMARY}; }}
+  .c-col.warn .c-methods {{ color: {XHS_ACCENT}; }}
+  .c-desc {{ font-family: {FONT_HAND}; font-size: 23px; line-height: 1.66; color: {XHS_BODY}; text-align: left; }}
+  .tips-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 30px 44px; padding-top: 6px; }}
+  .tip-item {{ display: flex; flex-direction: column; gap: 8px; }}
+  .tip-head {{ display: flex; align-items: baseline; gap: 12px; }}
+  .tip-num {{ font-family: {FONT_DISPLAY}; font-size: 32px; line-height: 1; }}
+  .tip-item.t1 .tip-num {{ color: {XHS_PRIMARY}; }}
+  .tip-item.t2 .tip-num {{ color: {XHS_BLUE}; }}
+  .tip-item.t3 .tip-num {{ color: {XHS_ACCENT}; }}
+  .tip-item.t4 .tip-num {{ color: {XHS_BODY}; }}
+  .tip-title {{ font-family: {FONT_DISPLAY}; font-size: 26px; color: {XHS_INK}; }}
+  .tip-desc {{ font-family: {FONT_HAND}; font-size: 22px; line-height: 1.64; color: {XHS_BODY}; }}
+  .footer {{
+    padding-top: 24px; border-top: 1.5px solid #e8ecf0;
+    display: flex; flex-direction: column; gap: 14px;
+  }}
+  .foot-slogan {{
+    text-align: center; font-family: {FONT_DISPLAY}; font-size: 28px; color: {XHS_ACCENT};
+    letter-spacing: 0.06em;
+  }}
+  .foot-bar {{
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: {FONT_CLEAN}; font-size: 18px; color: {XHS_MUTED}; letter-spacing: 0.03em;
+  }}
+  .foot-bar.single {{ justify-content: center; }}
+  .foot-brand {{ font-family: {FONT_DISPLAY}; font-size: 19px; color: {XHS_BRAND_FOOT}; letter-spacing: 0.05em; }}
 </style>
 </head>
 <body>
-  <div class="corner-top"></div>
-  <div class="corner-bottom"></div>
-  <div class="top-row">
-    <div class="brand"><span class="brand-mark">+</span> {esc(spec.get("brand", "循证健康科普"))}</div>
-    <div class="top-tag">{esc(spec.get("top_tag", "科普图鉴"))}</div>
-  </div>
-  <div class="hero">
-    <div class="hero-left">
-      <h1>
-        <span class="t-dark">{esc(spec.get("title_line1", ""))}</span>
-        <span class="t-orange">{esc(spec.get("title_line2", ""))}</span>
-      </h1>
-      <div class="hero-sub">{esc(spec.get("subtitle", ""))}</div>
+  <div>
+    {masthead_html}
+    <div class="hero">
+      <div class="hero-left">
+        <h1>
+          <span class="t-dark">{esc(spec.get("title_line1", ""))}</span>
+          <span class="t-orange">{esc(spec.get("title_line2", ""))}</span>
+        </h1>
+        <div class="hero-sub">{esc(spec.get("subtitle", ""))}</div>
+      </div>
+      {hero_art_html}
     </div>
-    {hero_art_html}
   </div>
-  <div class="modules">
-    <div class="mod-card">
-      <div class="mod-head orange">{esc(intro.get("title", ""))}</div>
-      <div class="mod-body">
-        <div class="m1-text">{intro_body_html}</div>
-        <div class="m1-chips">{chips_html}</div>
+  <div class="section">
+    <div class="sec-head">
+      <span class="sec-num orange">01</span>
+      <span class="sec-title hl-orange">{esc(intro.get("title", ""))}</span>
+    </div>
+    <div class="mech-text">{intro_body_html}</div>
+    <div class="meta-notes">{chips_html}</div>
+  </div>
+  <div class="section">
+    <div class="sec-head">
+      <span class="sec-num green">02</span>
+      <span class="sec-title hl-green">{esc(compare.get("title", ""))}</span>
+    </div>
+    <div class="compare-grid">
+      <div class="c-col good">
+        <div class="c-kicker">{esc(left.get("pill", ""))}</div>
+        {left_icon}
+        <div class="c-title">{esc(left.get("title", ""))}</div>
+        <div class="c-methods">{esc(left.get("subtitle", ""))}</div>
+        <div class="c-desc">{esc(left.get("desc", ""))}</div>
+      </div>
+      <div class="v-divider"></div>
+      <div class="c-col warn">
+        <div class="c-kicker">{esc(right.get("pill", ""))}</div>
+        {right_icon}
+        <div class="c-title">{esc(right.get("title", ""))}</div>
+        <div class="c-methods">{esc(right.get("subtitle", ""))}</div>
+        <div class="c-desc">{esc(right.get("desc", ""))}</div>
       </div>
     </div>
-    <div class="mod-card">
-      <div class="mod-head blue">{esc(compare.get("title", ""))}</div>
-      <div class="mod-body">
-        <div class="compare-grid">
-          <div class="c-box good">
-            <span class="c-pill">{esc(left.get("pill", ""))}</span>
-            {left_icon}
-            <div class="c-title">{esc(left.get("title", ""))}</div>
-            <div class="c-methods">{esc(left.get("subtitle", ""))}</div>
-            <div class="c-desc">{esc(left.get("desc", ""))}</div>
-          </div>
-          <div class="c-box warn">
-            <span class="c-pill">{esc(right.get("pill", ""))}</span>
-            {right_icon}
-            <div class="c-title">{esc(right.get("title", ""))}</div>
-            <div class="c-methods">{esc(right.get("subtitle", ""))}</div>
-            <div class="c-desc">{esc(right.get("desc", ""))}</div>
-          </div>
-        </div>
-      </div>
+  </div>
+  <div class="section">
+    <div class="sec-head">
+      <span class="sec-num blue">03</span>
+      <span class="sec-title hl-blue">{esc(tips.get("title", ""))}</span>
     </div>
-    <div class="mod-card">
-      <div class="mod-head green">{esc(tips.get("title", ""))}</div>
-      <div class="mod-body"><div class="tips-grid">{tips_html}</div></div>
-    </div>
+    <div class="tips-grid">{tips_html}</div>
   </div>
   <div class="footer">
     <div class="foot-slogan">{esc(spec.get("footer_slogan", ""))}</div>
-    <div class="foot-cite">{esc(spec.get("footer_cite", ""))}</div>
+    <div class="{footer_bar_cls}">
+      <span>{esc(spec.get("footer_cite", ""))}</span>
+      {footer_right_html}
+    </div>
   </div>
 </body>
 </html>
@@ -373,10 +664,23 @@ def render_medical_poster(
 def render_mint_card(
     spec: dict[str, Any], base_dir: Path | None, font_css: str
 ) -> tuple[str, int, int]:
+    """3:4 de-boxed clean gallery-white visual contrast card with Hannotate SC."""
     width, height = 1080, 1440
+    bg = esc(spec.get("bg_color", XHS_BG))
+
+    brand, topic = _split_brand_topic(
+        spec.get("brand"),
+        spec.get("topic"),
+        default_brand="循证营养手帐",
+    )
+    masthead_html = _render_masthead_html(
+        brand, topic, str(spec.get("top_tag", "科普手帐"))
+    )
+
     center_uri = resolve_image_uri(spec.get("center_image"), base_dir)
-    img_height_pct = int(spec.get("image_height_pct", 186))
-    img_offset_pct = int(spec.get("image_offset_pct", -23))
+    art_fit = esc(spec.get("art_fit", "cover"))
+    art_scale = float(spec.get("art_scale", 1.04))
+    art_pos = esc(spec.get("art_position", "center 50%"))
     art_html = (
         f'<div class="art-stage"><img src="{esc(center_uri)}" /></div>'
         if center_uri
@@ -385,17 +689,15 @@ def render_mint_card(
 
     left_stat = spec.get("left_stat", {})
     right_stat = spec.get("right_stat", {})
-    step_classes = ("s1", "s2", "s3")
     steps_parts: list[str] = []
     for idx, step in enumerate(spec.get("steps", [])[:3]):
-        cls = step_classes[idx % 3]
         num = esc(step.get("num", f"{idx + 1:02d}"))
         steps_parts.append(
-            f'<div class="step-pill {cls}">'
-            f'<div class="step-head"><span class="step-num">{num}</span>'
+            '<div class="step-item">'
+            f'<div class="step-top"><span class="step-num">{num}</span>'
             f'<span class="step-title">{esc(step.get("title", ""))}</span></div>'
             f'<div class="step-desc">{esc(step.get("desc", ""))}</div>'
-            f"</div>"
+            "</div>"
         )
     steps_html = "".join(steps_parts)
 
@@ -407,155 +709,120 @@ def render_mint_card(
   {font_css}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
-    width: {width}px; height: {height}px; overflow: hidden; position: relative;
-    background: linear-gradient(170deg, #dff4f1 0%, #eaf8f5 32%, #d8f0ec 100%);
-    font-family: 'PingFangCustom', 'Noto Sans CJK SC', -apple-system, sans-serif;
-    color: #1c3532;
-    padding: 44px 48px 40px;
+    width: {width}px; height: {height}px; overflow: hidden;
+    background: {bg}; color: {XHS_INK};
+    font-family: {FONT_HAND};
+    padding: 50px 64px 44px;
     display: flex; flex-direction: column; justify-content: space-between;
   }}
-  .bg-orb-1 {{
-    position: absolute; top: -120px; right: -80px; width: 420px; height: 420px; border-radius: 50%;
-    background: radial-gradient(circle, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0) 70%);
-    pointer-events: none;
-  }}
-  .bg-orb-2 {{
-    position: absolute; bottom: -100px; left: -100px; width: 460px; height: 460px; border-radius: 50%;
-    background: radial-gradient(circle, rgba(16, 152, 134, 0.14) 0%, rgba(16, 152, 134, 0) 70%);
-    pointer-events: none;
-  }}
-  .top-row {{ display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; }}
-  .brand-pill {{
-    display: inline-flex; align-items: center; gap: 10px;
-    font-size: 22px; font-weight: 700; color: #0f766e; letter-spacing: 0.06em;
-  }}
-  .brand-dot {{
-    width: 30px; height: 30px; border-radius: 50%; background: #0d9488; color: #fff;
-    display: inline-flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800;
-  }}
-  .bubble-tag {{
-    background: #ffffff; border: 2.5px solid #eb6b56; color: #d9533f;
-    padding: 8px 24px; border-radius: 999px; font-size: 22px; font-weight: 700; letter-spacing: 0.08em;
-    box-shadow: 0 4px 12px rgba(235, 107, 86, 0.12);
-  }}
-  .hero-header {{ text-align: center; margin-top: 16px; position: relative; z-index: 2; }}
+  {MASTHEAD_CSS}
+  .hero {{ text-align: center; margin-top: 22px; }}
   h1 {{
-    font-family: 'YuantiCustom', 'LantingCustom', 'PingFangCustom', sans-serif;
-    font-size: 74px; line-height: 1.2; font-weight: 900; letter-spacing: 0.03em;
-    color: #0e6f68; -webkit-text-stroke: 10px #ffffff; paint-order: stroke fill;
-    filter: drop-shadow(0 5px 10px rgba(14, 111, 104, 0.16));
+    font-family: {FONT_DISPLAY};
+    font-size: 76px; line-height: 1.24; letter-spacing: 0.03em;
+    color: {XHS_INK}; font-weight: 400;
   }}
-  .h1-accent {{ color: #e65842; -webkit-text-stroke: 10px #ffffff; paint-order: stroke fill; }}
-  .sub-capsule {{
-    display: inline-block; margin-top: 16px;
-    background: linear-gradient(90deg, #0d9488 0%, #14b8a6 100%);
-    color: #ffffff; padding: 10px 34px; border-radius: 999px;
-    font-size: 24px; font-weight: 600; letter-spacing: 0.08em;
-    box-shadow: 0 6px 16px rgba(13, 148, 136, 0.24);
+  .hl {{ color: {XHS_ACCENT}; }}
+  .sub-line {{
+    margin-top: 14px; display: inline-flex; align-items: center; gap: 18px;
+    font-family: {FONT_HAND}; font-size: 27px; color: {XHS_BODY}; letter-spacing: 0.05em;
   }}
-  .main-card {{
-    margin-top: 22px; background: #ffffff; border-radius: 28px;
-    border: 2.5px solid rgba(13, 148, 136, 0.22);
-    box-shadow: 0 14px 36px rgba(15, 118, 110, 0.09);
-    padding: 28px 32px 30px; position: relative; z-index: 2;
-    display: flex; flex-direction: column; gap: 22px;
+  .sub-line::before, .sub-line::after {{ content: ""; width: 34px; height: 1px; background: #cbd5e1; }}
+  .compare-section {{ margin-top: 24px; }}
+  .section-kicker {{
+    text-align: center; font-family: {FONT_HAND};
+    font-size: 26px; color: {XHS_PRIMARY}; letter-spacing: 0.06em; margin-bottom: 20px;
   }}
-  .section-bar {{
-    align-self: center; background: linear-gradient(90deg, #0f766e, #14998c);
-    color: #ffffff; padding: 9px 32px; border-radius: 999px;
-    font-size: 24px; font-weight: 700; letter-spacing: 0.06em;
+  .section-kicker span {{
+    padding: 0 14px 4px;
+    background: linear-gradient(transparent 62%, rgba(20, 99, 80, 0.12) 62%);
   }}
-  .section-bar.coral {{ background: linear-gradient(90deg, #e05a47, #f07b54); }}
-  .art-panel {{
-    width: 100%; border-radius: 22px; overflow: hidden;
-    background: #f7f3e7; border: 1.5px solid #e7e1d1;
-    padding: 18px 20px 14px; display: flex; flex-direction: column; gap: 10px;
+  .vs-columns {{
+    display: grid; grid-template-columns: 1fr 1px 1fr; gap: 34px; align-items: center;
+    padding: 4px 6px 6px;
   }}
-  .vs-head-row {{ display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }}
-  .vs-stat {{
-    padding: 12px 16px; border-radius: 16px; gap: 10px;
-    display: flex; justify-content: space-between; align-items: center;
+  .vs-divider {{ width: 1px; height: 74px; background: #e2e8f0; }}
+  .vs-col {{ display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }}
+  .vs-meta {{ display: flex; flex-direction: column; gap: 6px; min-width: 0; }}
+  .vs-title {{ font-family: {FONT_DISPLAY}; font-size: 25px; letter-spacing: 0.02em; white-space: nowrap; }}
+  .vs-col.left .vs-title {{ color: {XHS_PRIMARY}; }}
+  .vs-col.right .vs-title {{ color: #c83e2b; }}
+  .vs-note {{ font-family: {FONT_HAND}; font-size: 21px; color: #64748b; letter-spacing: 0.03em; white-space: nowrap; }}
+  .vs-metric {{
+    font-family: {FONT_DISPLAY}; font-size: 46px; line-height: 1; white-space: nowrap; flex-shrink: 0;
   }}
-  .vs-stat.left {{ background: #e3f5f1; border: 2px solid #0d9488; }}
-  .vs-stat.right {{ background: #fff2ec; border: 2px solid #e87a5d; }}
-  .vs-left-col {{ display: flex; flex-direction: column; gap: 4px; min-width: 0; }}
-  .bf-title {{ font-size: 20px; font-weight: 800; white-space: nowrap; }}
-  .vs-stat.left .bf-title {{ color: #0f766e; }}
-  .vs-stat.right .bf-title {{ color: #c45338; }}
-  .bf-tag {{
-    display: inline-block; align-self: flex-start; font-size: 16px; font-weight: 700;
-    padding: 2px 10px; border-radius: 999px; color: #fff; white-space: nowrap;
+  .vs-col.left .vs-metric {{ color: {XHS_PRIMARY}; }}
+  .vs-col.right .vs-metric {{ color: {XHS_RED}; }}
+  .vs-unit {{ font-family: {FONT_DISPLAY}; font-size: 20px; margin-left: 4px; opacity: 0.85; }}
+  .art-stage {{
+    width: 100%; height: 495px; overflow: hidden; margin-top: 14px;
+    display: flex; align-items: center; justify-content: center;
   }}
-  .vs-stat.left .bf-tag {{ background: #0d9488; }}
-  .vs-stat.right .bf-tag {{ background: #9ca3af; }}
-  .bf-num {{ font-size: 36px; font-weight: 900; line-height: 1; white-space: nowrap; flex-shrink: 0; }}
-  .vs-stat.left .bf-num {{ color: #0b6e65; }}
-  .vs-stat.right .bf-num {{ color: #d95d40; }}
-  .bf-unit {{ font-size: 18px; font-weight: 600; margin-left: 3px; }}
-  .art-stage {{ width: 100%; height: 390px; overflow: hidden; position: relative; }}
   .art-stage img {{
-    width: 100%; height: {img_height_pct}%; object-fit: contain;
-    object-position: center 50%; transform: translateY({img_offset_pct}%);
+    width: 100%; height: 100%; object-fit: {art_fit}; object-position: {art_pos};
+    transform: scale({art_scale});
+    mix-blend-mode: multiply; filter: brightness(1.07) contrast(1.10);
   }}
-  .steps-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }}
-  .step-pill {{ border-radius: 18px; padding: 18px 18px 20px; display: flex; flex-direction: column; gap: 8px; }}
-  .step-pill.s1 {{ background: #eefaf7; border: 1.5px solid #bfe6dd; }}
-  .step-pill.s2 {{ background: #eff6ff; border: 1.5px solid #c4dcfb; }}
-  .step-pill.s3 {{ background: #fff6ed; border: 1.5px solid #fbd7b5; }}
-  .step-head {{ display: flex; align-items: center; gap: 10px; }}
-  .step-num {{
-    width: 34px; height: 34px; border-radius: 50%; color: #fff; font-size: 19px; font-weight: 800;
-    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  .steps-wrap {{ padding-top: 24px; border-top: 1.5px solid {XHS_LINE}; }}
+  .steps-head {{
+    display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
+    font-family: {FONT_DISPLAY}; font-size: 27px; color: {XHS_ACCENT}; letter-spacing: 0.05em;
   }}
-  .s1 .step-num {{ background: #0d9488; }}
-  .s2 .step-num {{ background: #3b82f6; }}
-  .s3 .step-num {{ background: #ea580c; }}
-  .step-title {{ font-size: 23px; font-weight: 800; color: #1f2937; }}
-  .step-desc {{ font-size: 21px; line-height: 1.52; color: #475569; font-weight: 500; }}
-  .foot-bar {{
-    margin-top: 14px; display: flex; justify-content: space-between; align-items: center;
-    font-size: 19px; color: #3c6e68; font-weight: 500; position: relative; z-index: 2;
+  .steps-head::before {{ content: ""; width: 5px; height: 22px; background: {XHS_ACCENT}; border-radius: 2px; }}
+  .steps-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }}
+  .step-item {{ display: flex; flex-direction: column; gap: 8px; }}
+  .step-top {{ display: flex; align-items: baseline; gap: 10px; }}
+  .step-num {{ font-family: {FONT_DISPLAY}; font-size: 32px; line-height: 1; color: {XHS_PRIMARY}; }}
+  .step-item:nth-child(2) .step-num {{ color: {XHS_BLUE}; }}
+  .step-item:nth-child(3) .step-num {{ color: {XHS_ACCENT}; }}
+  .step-title {{ font-family: {FONT_DISPLAY}; font-size: 25px; color: {XHS_INK}; }}
+  .step-desc {{ font-family: {FONT_HAND}; font-size: 21px; line-height: 1.62; color: {XHS_BODY}; }}
+  .foot {{
+    margin-top: 18px; padding-top: 14px; border-top: 1px solid {XHS_LINE_LIGHT};
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: {FONT_CLEAN}; font-size: 18px; color: {XHS_MUTED}; letter-spacing: 0.03em;
   }}
+  .foot-brand {{ font-family: {FONT_DISPLAY}; font-size: 19px; color: {XHS_BRAND_FOOT}; letter-spacing: 0.05em; }}
 </style>
 </head>
 <body>
-  <div class="bg-orb-1"></div>
-  <div class="bg-orb-2"></div>
-  <div class="top-row">
-    <div class="brand-pill"><span class="brand-dot">+</span> {esc(spec.get("brand", "循证健康科普"))}</div>
-    <div class="bubble-tag">{esc(spec.get("top_tag", "健康干货"))}</div>
-  </div>
-  <div class="hero-header">
-    <h1><span class="h1-accent">{esc(spec.get("title_accent", ""))}</span>{esc(spec.get("title_line1_rest", ""))}<br/>{esc(spec.get("title_line2", ""))}</h1>
-    <div class="sub-capsule">{esc(spec.get("sub_capsule", ""))}</div>
-  </div>
-  <div class="main-card">
-    <div class="section-bar">{esc(spec.get("compare_bar_title", ""))}</div>
-    <div class="art-panel">
-      <div class="vs-head-row">
-        <div class="vs-stat left">
-          <div class="vs-left-col">
-            <div class="bf-title">{esc(left_stat.get("title", ""))}</div>
-            <span class="bf-tag">{esc(left_stat.get("badge", ""))}</span>
+  <div>
+    {masthead_html}
+    <div class="hero">
+      <h1><span class="hl">{esc(spec.get("title_accent", ""))}</span>{esc(spec.get("title_line1_rest", ""))}<br/>{esc(spec.get("title_line2", ""))}</h1>
+      <div class="sub-line">{esc(spec.get("sub_capsule", ""))}</div>
+    </div>
+    <div class="compare-section">
+      <div class="section-kicker"><span>{esc(spec.get("compare_bar_title", ""))}</span></div>
+      <div class="vs-columns">
+        <div class="vs-col left">
+          <div class="vs-meta">
+            <div class="vs-title">{esc(left_stat.get("title", ""))}</div>
+            <div class="vs-note">{esc(left_stat.get("badge", ""))}</div>
           </div>
-          <div class="bf-num">{esc(left_stat.get("value", ""))}<span class="bf-unit">{esc(left_stat.get("unit", ""))}</span></div>
+          <div class="vs-metric">{esc(left_stat.get("value", ""))}<span class="vs-unit">{esc(left_stat.get("unit", ""))}</span></div>
         </div>
-        <div class="vs-stat right">
-          <div class="vs-left-col">
-            <div class="bf-title">{esc(right_stat.get("title", ""))}</div>
-            <span class="bf-tag">{esc(right_stat.get("badge", ""))}</span>
+        <div class="vs-divider"></div>
+        <div class="vs-col right">
+          <div class="vs-meta">
+            <div class="vs-title">{esc(right_stat.get("title", ""))}</div>
+            <div class="vs-note">{esc(right_stat.get("badge", ""))}</div>
           </div>
-          <div class="bf-num">{esc(right_stat.get("value", ""))}<span class="bf-unit">{esc(right_stat.get("unit", ""))}</span></div>
+          <div class="vs-metric">{esc(right_stat.get("value", ""))}<span class="vs-unit">{esc(right_stat.get("unit", ""))}</span></div>
         </div>
       </div>
       {art_html}
     </div>
-    <div class="section-bar coral">{esc(spec.get("steps_bar_title", ""))}</div>
-    <div class="steps-grid">{steps_html}</div>
   </div>
-  <div class="foot-bar">
-    <span>{esc(spec.get("footer_left", ""))}</span>
-    <span>{esc(spec.get("footer_right", ""))}</span>
+  <div>
+    <div class="steps-wrap">
+      <div class="steps-head">{esc(spec.get("steps_bar_title", ""))}</div>
+      <div class="steps-grid">{steps_html}</div>
+    </div>
+    <div class="foot">
+      <span>{esc(spec.get("footer_left", ""))}</span>
+      <span class="foot-brand">{esc(spec.get("footer_right", ""))}</span>
+    </div>
   </div>
 </body>
 </html>
@@ -577,10 +844,6 @@ def render_editorial_cover(
         )
     width, height = EDITORIAL_VARIANTS[variant]
     art_uri = resolve_image_uri(spec.get("art_image"), base_dir)
-    bg_start = esc(spec.get("bg_start", "#f6f1e6"))
-    bg_mid = esc(spec.get("bg_mid", "#ede6d6"))
-    bg_end = esc(spec.get("bg_end", "#e5ddcb"))
-    accent = esc(spec.get("accent_color", "#a64635"))
     art_pos = esc(spec.get("art_position", "56% 50%" if variant == "5x2" else "center 48%"))
 
     title_html = (
@@ -590,11 +853,27 @@ def render_editorial_cover(
     )
 
     if variant == "3x4":
+        bg_xhs = esc(spec.get("bg_color", XHS_BG))
+        accent_xhs = esc(spec.get("accent_color_xhs", XHS_ACCENT))
+        brand, topic = _split_brand_topic(
+            spec.get("brand") or spec.get("kicker"),
+            spec.get("topic"),
+            default_brand="循证营养手帐",
+        )
+        masthead_html = _render_masthead_html(
+            brand, topic, str(spec.get("top_tag", "深度图解"))
+        )
         art_block = (
             f'<div class="art-box"><img src="{esc(art_uri)}" /></div>'
             if art_uri
             else ""
         )
+        foot_left = str(spec.get("footer_caption", spec.get("meta", "")))
+        foot_right = str(spec.get("footer_right", "")).strip()
+        foot_right_html = (
+            f'<span class="foot-brand">{esc(foot_right)}</span>' if foot_right else ""
+        )
+        foot_cls = "foot-bar" if foot_right else "foot-bar single"
         html_doc = f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -603,43 +882,61 @@ def render_editorial_cover(
   {font_css}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
-    width: {width}px; height: {height}px; overflow: hidden; position: relative;
-    background: linear-gradient(180deg, {bg_start} 0%, {bg_mid} 48%, {bg_end} 100%);
-    font-family: 'PingFangCustom', 'Noto Sans CJK SC', -apple-system, sans-serif;
+    width: {width}px; height: {height}px; overflow: hidden;
+    background: {bg_xhs}; color: {XHS_INK};
+    font-family: {FONT_HAND};
+    padding: 48px 58px 42px;
+    display: flex; flex-direction: column; justify-content: space-between;
   }}
-  .art-box {{
-    position: absolute; left: 0; right: 0; bottom: 86px; height: 970px; overflow: hidden;
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 8%, black 18%, black 90%, transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 8%, black 18%, black 90%, transparent 100%);
-  }}
-  .art-box img {{ width: 100%; height: 112%; object-fit: cover; object-position: {art_pos}; transform: translateY(-4%); }}
-  .header {{ position: absolute; top: 62px; left: 68px; right: 68px; text-align: center; z-index: 2; }}
-  .kicker {{ display: inline-block; font-size: 22px; font-weight: 600; letter-spacing: 0.22em; color: {accent}; margin-bottom: 16px; }}
+  {MASTHEAD_CSS}
+  .header {{ text-align: center; margin-top: 22px; }}
   h1 {{
-    font-family: 'WeibeiCustom', 'Songti SC', serif;
-    font-size: 72px; line-height: 1.24; color: #1f1b18; font-weight: 700; margin-bottom: 18px;
+    font-family: {FONT_DISPLAY};
+    font-size: 76px; line-height: 1.24; color: {XHS_INK}; font-weight: 400; letter-spacing: 0.03em;
   }}
-  .accent {{ color: {accent}; }}
-  .sub {{ font-size: 26px; color: #5b5248; letter-spacing: 0.04em; font-weight: 500; }}
-  .footer-cap {{
-    position: absolute; bottom: 44px; left: 72px; right: 72px; text-align: center; z-index: 2;
-    font-size: 23px; font-weight: 600; color: #61574c; letter-spacing: 0.08em;
+  .accent {{ color: {accent_xhs}; }}
+  .sub {{
+    margin-top: 14px; display: inline-flex; align-items: center; gap: 16px;
+    font-family: {FONT_HAND}; font-size: 27px; color: {XHS_BODY}; letter-spacing: 0.04em;
   }}
+  .sub::before, .sub::after {{ content: ""; width: 32px; height: 1px; background: #cbd5e1; }}
+  .art-box {{
+    margin-top: 24px; width: 100%; flex: 1; overflow: hidden; border-radius: 18px;
+    background: #ffffff;
+  }}
+  .art-box img {{ width: 100%; height: 108%; object-fit: cover; object-position: {art_pos}; transform: translateY(-3%); }}
+  .foot-bar {{
+    margin-top: 20px; padding-top: 14px; border-top: 1px solid {XHS_LINE_LIGHT};
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: {FONT_CLEAN}; font-size: 19px; color: {XHS_MUTED}; letter-spacing: 0.03em;
+  }}
+  .foot-bar.single {{ justify-content: center; }}
+  .foot-brand {{ font-family: {FONT_DISPLAY}; font-size: 20px; color: {XHS_BRAND_FOOT}; letter-spacing: 0.05em; }}
 </style>
 </head>
 <body>
-  {art_block}
-  <div class="header">
-    <div class="kicker">{esc(spec.get("kicker", ""))}</div>
-    <h1>{title_html}</h1>
-    <div class="sub">{esc(spec.get("subtitle", ""))}</div>
+  <div>
+    {masthead_html}
+    <div class="header">
+      <h1>{title_html}</h1>
+      <div class="sub">{esc(spec.get("subtitle", ""))}</div>
+    </div>
   </div>
-  <div class="footer-cap">{esc(spec.get("footer_caption", spec.get("meta", "")))}</div>
+  {art_block}
+  <div class="{foot_cls}">
+    <span>{esc(foot_left)}</span>
+    {foot_right_html}
+  </div>
 </body>
 </html>
 """
         return html_doc, width, height
 
+    # X Articles 5:2 & 16:9 panoramic editorial banner (warm ivory Weibei style)
+    bg_start = esc(spec.get("bg_start", "#f6f1e6"))
+    bg_mid = esc(spec.get("bg_mid", "#ede6d6"))
+    bg_end = esc(spec.get("bg_end", "#e5ddcb"))
+    accent = esc(spec.get("accent_color", "#a64635"))
     is_banner = variant == "5x2"
     art_w = 785 if is_banner else 790
     copy_left = 74 if is_banner else 88
@@ -662,7 +959,7 @@ def render_editorial_cover(
   body {{
     width: {width}px; height: {height}px; overflow: hidden; position: relative;
     background: linear-gradient(160deg, {bg_start} 0%, {bg_mid} 54%, {bg_end} 100%);
-    font-family: 'PingFangCustom', 'Noto Sans CJK SC', -apple-system, sans-serif;
+    font-family: {FONT_CLEAN};
   }}
   .art-wrap {{
     position: absolute; right: 0; top: 0; width: {art_w}px; height: {height}px; overflow: hidden;
@@ -677,7 +974,7 @@ def render_editorial_cover(
   }}
   .kicker::before {{ content: ""; display: inline-block; width: 28px; height: 3px; background: {accent}; border-radius: 2px; }}
   h1 {{
-    font-family: 'WeibeiCustom', 'Songti SC', serif;
+    font-family: 'WeibeiCustom', 'SongtiBlack', serif;
     font-size: {h1_size}px; line-height: 1.25; letter-spacing: 0.02em; color: #1f1b18; font-weight: 700; margin-bottom: 24px;
   }}
   .accent {{ color: {accent}; }}
@@ -704,7 +1001,19 @@ def render_editorial_cover(
 def render_swiss_compare(
     spec: dict[str, Any], _base_dir: Path | None, font_css: str
 ) -> tuple[str, int, int]:
+    """3:4 zero-illustration de-boxed editorial A/B comparison card."""
     width, height = 1080, 1440
+    bg = esc(spec.get("bg_color", XHS_BG))
+
+    brand, topic = _split_brand_topic(
+        spec.get("brand") or spec.get("top_left"),
+        spec.get("topic"),
+        default_brand="循证营养手帐",
+    )
+    masthead_html = _render_masthead_html(
+        brand, topic, str(spec.get("top_badge", "对比笔记"))
+    )
+
     left = spec.get("left_card", {})
     right = spec.get("right_card", {})
 
@@ -721,80 +1030,100 @@ def render_swiss_compare(
 <meta charset="utf-8" />
 <style>
   {font_css}
-  :root {{
-    --paper: #fafaf8; --ink: #0e0e0e; --text-body: #2a2a2a; --text-secondary: #5c5c5c;
-    --accent: #FF5A1F; --accent-dark: #c2410c; --accent-tint: #fff3ed;
-    --good-tint: #eef5f0; --good: #1f6b47;
-  }}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
     width: {width}px; height: {height}px; overflow: hidden;
-    background: var(--paper); color: var(--ink);
-    font-family: 'PingFangCustom', 'Noto Sans CJK SC', -apple-system, sans-serif;
-    padding: 58px 64px 56px;
+    background: {bg}; color: {XHS_INK};
+    font-family: {FONT_HAND};
+    padding: 52px 66px 46px;
     display: flex; flex-direction: column; justify-content: space-between;
   }}
-  .top-grid {{
-    display: flex; justify-content: space-between; align-items: center;
-    border-top: 5px solid var(--ink); border-bottom: 2px solid var(--ink);
-    padding: 16px 0; font-size: 22px; font-weight: 700; letter-spacing: 0.12em;
+  {MASTHEAD_CSS}
+  .headline-block {{ margin-top: 34px; }}
+  .tag-line {{
+    font-family: {FONT_DISPLAY}; font-size: 25px; color: {XHS_RED}; letter-spacing: 0.06em; margin-bottom: 14px;
   }}
-  .badge {{ background: var(--ink); color: #ffffff; padding: 6px 16px; font-size: 20px; letter-spacing: 0.1em; }}
-  .headline-block {{ margin-top: 38px; }}
-  .tag-line {{ font-size: 24px; font-weight: 700; color: var(--accent-dark); letter-spacing: 0.08em; margin-bottom: 18px; }}
   h1 {{
-    font-family: 'LantingCustom', 'PingFangCustom', sans-serif;
-    font-size: 76px; line-height: 1.18; font-weight: 800; letter-spacing: -0.02em; color: var(--ink);
+    font-family: {FONT_DISPLAY};
+    font-size: 76px; line-height: 1.22; font-weight: 400; letter-spacing: 0.02em; color: {XHS_INK};
   }}
-  .highlight {{ background: var(--accent); color: #ffffff; padding: 2px 14px 6px; display: inline-block; margin-top: 8px; }}
-  .subtitle {{ margin-top: 24px; font-size: 27px; line-height: 1.55; color: var(--text-body); font-weight: 500; }}
-  .vs-grid {{ margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }}
-  .card {{
-    border: 2.5px solid var(--ink); padding: 34px 30px;
-    display: flex; flex-direction: column; justify-content: space-between; min-height: 490px;
+  .highlight {{
+    color: {XHS_ACCENT};
+    background: linear-gradient(transparent 68%, rgba(234, 88, 42, 0.14) 68%);
+    padding: 0 8px 2px; display: inline-block; margin-top: 6px;
   }}
-  .card.good {{ background: var(--good-tint); }}
-  .card.warn {{ background: var(--accent-tint); border-color: var(--accent-dark); }}
-  .card-tag {{
+  .subtitle {{
+    margin-top: 22px; font-family: {FONT_HAND}; font-size: 27px; line-height: 1.62; color: {XHS_BODY};
+  }}
+  .vs-grid {{
+    margin-top: 38px; padding-top: 30px; border-top: 1.5px solid {XHS_LINE};
+    display: grid; grid-template-columns: 1fr 1px 1fr; gap: 38px; align-items: stretch;
+  }}
+  .v-divider {{ width: 1px; background: {XHS_LINE}; }}
+  .col {{ display: flex; flex-direction: column; justify-content: space-between; min-height: 440px; }}
+  .col-tag {{
     display: inline-block; align-self: flex-start;
-    padding: 8px 16px; font-size: 21px; font-weight: 700; letter-spacing: 0.08em; margin-bottom: 22px;
+    font-family: {FONT_DISPLAY}; font-size: 23px; letter-spacing: 0.06em;
+    padding: 2px 10px 4px; margin-bottom: 18px;
   }}
-  .card.good .card-tag {{ background: var(--good); color: #fff; }}
-  .card.warn .card-tag {{ background: var(--accent-dark); color: #fff; }}
-  .card h2 {{ font-size: 36px; line-height: 1.3; font-weight: 800; margin-bottom: 22px; color: var(--ink); }}
-  .card p {{ font-size: 25px; line-height: 1.62; color: var(--text-body); margin-bottom: 18px; }}
-  .card .verdict {{ margin-top: auto; padding-top: 18px; border-top: 1.5px solid rgba(0,0,0,0.14); font-size: 23px; font-weight: 700; }}
-  .card.good .verdict {{ color: var(--good); }}
-  .card.warn .verdict {{ color: var(--accent-dark); }}
-  .bottom-rule {{ margin-top: 34px; background: var(--ink); color: #ffffff; padding: 28px 34px; }}
-  .bottom-rule .label {{ font-size: 21px; font-weight: 700; color: #ff9c73; letter-spacing: 0.12em; margin-bottom: 10px; }}
-  .bottom-rule .text {{ font-size: 26px; line-height: 1.55; font-weight: 500; }}
-  .meta-foot {{ margin-top: 24px; display: flex; justify-content: space-between; font-size: 19px; color: var(--text-secondary); font-weight: 500; }}
+  .col.good .col-tag {{
+    color: {XHS_PRIMARY}; background: linear-gradient(transparent 58%, rgba(20, 99, 80, 0.14) 58%);
+  }}
+  .col.warn .col-tag {{
+    color: {XHS_RED}; background: linear-gradient(transparent 58%, rgba(217, 56, 41, 0.13) 58%);
+  }}
+  .col h2 {{
+    font-family: {FONT_DISPLAY}; font-size: 36px; line-height: 1.32; font-weight: 400;
+    margin-bottom: 20px; color: {XHS_INK};
+  }}
+  .col p {{
+    font-family: {FONT_HAND}; font-size: 25px; line-height: 1.68; color: {XHS_BODY}; margin-bottom: 18px;
+  }}
+  .col .verdict {{
+    margin-top: auto; padding-top: 16px; border-top: 1px dashed #d5dde5;
+    font-family: {FONT_DISPLAY}; font-size: 24px;
+  }}
+  .col.good .verdict {{ color: {XHS_PRIMARY}; }}
+  .col.warn .verdict {{ color: {XHS_RED}; }}
+  .bottom-rule {{
+    margin-top: 34px; padding: 20px 0 6px 24px;
+    border-top: 1.5px solid {XHS_LINE}; border-left: 5px solid {XHS_PRIMARY};
+  }}
+  .bottom-rule .label {{
+    font-family: {FONT_DISPLAY}; font-size: 23px; color: {XHS_PRIMARY}; letter-spacing: 0.08em; margin-bottom: 10px;
+  }}
+  .bottom-rule .text {{
+    font-family: {FONT_HAND}; font-size: 26px; line-height: 1.62; color: {XHS_INK};
+  }}
+  .meta-foot {{
+    margin-top: 20px; padding-top: 14px; border-top: 1px solid {XHS_LINE_LIGHT};
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: {FONT_CLEAN}; font-size: 18px; color: {XHS_MUTED};
+  }}
+  .foot-brand {{ font-family: {FONT_DISPLAY}; font-size: 19px; color: {XHS_BRAND_FOOT}; letter-spacing: 0.05em; }}
 </style>
 </head>
 <body>
   <div>
-    <div class="top-grid">
-      <span>{esc(spec.get("top_left", ""))}</span>
-      <span class="badge">{esc(spec.get("top_badge", ""))}</span>
-    </div>
+    {masthead_html}
     <div class="headline-block">
       <div class="tag-line">{esc(spec.get("kicker", ""))}</div>
       <h1>{esc(spec.get("title_line1", ""))}<br/><span class="highlight">{esc(spec.get("title_highlight", ""))}</span></h1>
       <div class="subtitle">{esc(spec.get("subtitle", ""))}</div>
     </div>
     <div class="vs-grid">
-      <div class="card good">
+      <div class="col good">
         <div>
-          <div class="card-tag">{esc(left.get("tag", ""))}</div>
+          <div class="col-tag">{esc(left.get("tag", ""))}</div>
           <h2>{_card_title(left)}</h2>
           {_card_paragraphs(left)}
         </div>
         <div class="verdict">{esc(left.get("verdict", ""))}</div>
       </div>
-      <div class="card warn">
+      <div class="v-divider"></div>
+      <div class="col warn">
         <div>
-          <div class="card-tag">{esc(right.get("tag", ""))}</div>
+          <div class="col-tag">{esc(right.get("tag", ""))}</div>
           <h2>{_card_title(right)}</h2>
           {_card_paragraphs(right)}
         </div>
@@ -808,7 +1137,7 @@ def render_swiss_compare(
   </div>
   <div class="meta-foot">
     <span>{esc(spec.get("footer_left", ""))}</span>
-    <span>{esc(spec.get("footer_right", ""))}</span>
+    <span class="foot-brand">{esc(spec.get("footer_right", ""))}</span>
   </div>
 </body>
 </html>
@@ -829,6 +1158,8 @@ def build_html(
             f"Unsupported theme '{theme}'. Supported: {', '.join(SUPPORTED_THEMES)}"
         )
     font_css = build_font_faces()
+    if theme == "gallery-food":
+        return render_gallery_food(spec, base_dir, font_css)
     if theme == "medical-poster":
         return render_medical_poster(spec, base_dir, font_css)
     if theme == "mint-card":

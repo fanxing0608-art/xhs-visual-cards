@@ -1,28 +1,35 @@
-# Illustration Prompt Blueprints (Text-Free Hybrid Pipeline)
+# Illustration & Food-Photography Prompt Blueprints (Text-Free Hybrid Pipeline)
 
-Always generate illustrations **without any embedded text, letters, numbers, arrows with labels, or watermarks**, and match the exact solid backdrop color of the target HTML theme container.
+Always generate visual assets **without any embedded text, letters, numbers, arrows with labels, or watermarks**, and match the exact solid gallery-white (`#fcfcfc` / `#f8f9fa`) backdrop of the target HTML theme container so `mix-blend-mode: multiply` fuses edges cleanly.
 
-## 1. `medical-poster` Hero Illustration (1:1 Square, `#faf9f4`)
+## 1. `gallery-food` Overhead White Porcelain Plate Photo (3:4 Portrait, `#fcfcfc`)
 
-```text
-Bright, crisp 1:1 editorial flat-shaded 2.5D health-infographic hero illustration on a SOLID UNIFORM warm off-white background (#faf9f4), showing [CORE SUBJECT AND MECHANISM]. Clean rounded contours, gentle daylight studio shading, warm coral, sage green, and soft amber accents. Generous empty margins around subject, no frame or border. ABSOLUTELY ZERO text, letters, numbers, labels, or watermarks.
-```
-
-## 2. `medical-poster` Left / Right Spot Icons (1:1 Square, `#f1f7f3` / `#fef3ed`)
-
-- **Recommended / Positive Left Icon**: solid uniform `#f1f7f3` pale mint background.
-- **Caution / Negative Right Icon**: solid uniform `#fef3ed` pale peach background.
-- Keep object centered with ~18% padding so scaling inside the comparison card looks balanced and clean.
-
-## 3. `mint-card` Center Comparison Sketch (3:4 or 4:3, `#f7f3e7`)
+Use specifically for food pairings, ingredient lists, anti-inflammatory plates, and nutrient visual guides:
 
 ```text
-Charming 2D hand-drawn botanical watercolor and warm charcoal-brown ink comparison illustration on a SOLID UNIFORM warm cream sketchbook paper backdrop (#f7f3e7). Left side in a soft sage-green watercolor wash shows [POSITIVE HABIT/ACTION]; right side in a muted pale peach-gray wash shows [CONTRAST HABIT]. Keep subjects cleanly centered in the middle band with generous empty paper around head and feet. ABSOLUTELY ZERO text, letters, numbers, or speech bubbles.
+Crisp 3:4 vertical 90-degree overhead studio flat-lay photograph on a SOLID PURE WHITE seamless backdrop (#fcfcfc, zero gray vignette, zero edge shadow), showing a clean matte white oval or divided ceramic platter holding 6 fresh real-food pairings arranged in 2 neat vertical columns × 3 rows of tiny white porcelain dipping bowls: [LEFT COLUMN TOP-TO-BOTTOM PAIRINGS 1-3] and [RIGHT COLUMN TOP-TO-BOTTOM PAIRINGS 4-6]. High-key daylight editorial food photography, natural vivid food textures, generous pure white margin around the platter. ABSOLUTELY ZERO text, ZERO letters, ZERO numbers, ZERO icons, ZERO arrows, ZERO watermarks.
 ```
 
-## 4. `editorial-cover` & X Articles 3D Cutaway Visuals
+## 2. `medical-poster` Hero Illustration (1:1 Square, `#f8f9fa` / `#ffffff`)
 
-- **For X Articles 5:2 Banner & 16:9 Inline Visuals**: ALWAYS request **16:9 HORIZONTAL LANDSCAPE** with left-to-right physiological flow.
-- **For Xiaohongshu 3:4 Vertical Covers & Inline Visuals**: request **3:4 VERTICAL PORTRAIT**.
-- **Signature Bright Editorial 3D Palette**: sunlit warm ivory-cream studio backdrop (`#f4efe3` to `#e7ddcc`), soft coral-terracotta organs/vessels, botanical sage-green barriers/transporters, luminous translucent amber-gold glucose/nutrient spheres. Avoid dark black medical-horror voids, harsh neon sci-fi glow, or graphic gore.
+```text
+Bright, crisp 1:1 editorial flat-shaded 2.5D health-infographic hero illustration on a SOLID UNIFORM pure white background (#ffffff), showing [CORE SUBJECT AND MECHANISM]. Clean rounded contours, gentle daylight studio shading, pine green, vibrant coral-orange, and slate accents. Generous empty margins around subject, no frame or border. ABSOLUTELY ZERO text, letters, numbers, labels, or watermarks.
+```
+
+## 3. `medical-poster` Left / Right Spot Icons (1:1 Square, `#ffffff`)
+
+- Use a clean solid uniform `#ffffff` pure white backdrop (automatically blended into Soft Pine `#eef7f4` / Soft Coral `#fff3ef` cards via `mix-blend-mode: multiply`).
+- Keep the object centered with ~18% padding so scaling inside the comparison card looks balanced and clean.
+
+## 4. `mint-card` Center Comparison Sketch (3:4 or 4:3, `#ffffff`)
+
+```text
+Charming 2D editorial watercolor and fine ink comparison illustration on a SOLID UNIFORM pure white paper backdrop (#ffffff, zero beige or yellow tint). Left side in a fresh pine-green wash shows [POSITIVE HABIT/ACTION]; right side in a soft coral-gray wash shows [CONTRAST HABIT]. Keep subjects cleanly centered in the middle band with generous empty pure white margin around head and feet. ABSOLUTELY ZERO text, letters, numbers, or speech bubbles.
+```
+
+## 5. `editorial-cover` & X Articles 3D Cutaway Visuals
+
+- **For X Articles 5:2 Banner & 16:9 Inline Visuals**: ALWAYS request **16:9 HORIZONTAL LANDSCAPE** with left-to-right physiological flow on sunlit warm ivory (`#f6f1e6` to `#e5ddcb`).
+- **For Xiaohongshu 3:4 Vertical Covers & Inline Visuals**: request **3:4 VERTICAL PORTRAIT** on a clean bright studio backdrop (`#f8f9fa` or `#ffffff`).
+- **Signature Bright Editorial 3D Palette**: soft coral-terracotta organs/vessels, botanical pine-green barriers/transporters, luminous translucent amber-gold glucose/nutrient spheres. Avoid dark black medical-horror voids, harsh neon sci-fi glow, or graphic gore.
 - **Mandatory Negative Prompt**: `ABSOLUTELY ZERO text, ZERO letters, ZERO numbers, ZERO arrows, ZERO UI icons, ZERO watermarks`.
