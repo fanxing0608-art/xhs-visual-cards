@@ -1,0 +1,17 @@
+{
+  "theme": "editorial-cover",
+  "variant": "5x2",
+  "kicker": "餐后血糖 · 进食生理",
+  "title_line1": "饭菜一克不少，",
+  "title_line2_prefix": "换个顺序",
+  "title_line2_accent": "削平血糖峰",
+  "subtitle": "先吃蔬菜蛋白再动主食，餐后峰值低 30%–50%",
+  "meta": "体重管理 · 循证营养深度拆解",
+  "footer_caption": "蔬菜纤维小肠限流 · 饭后慢走 10 分钟激活控糖",
+  "art_image": "",
+  "art_position": "56% 50%",
+  "bg_start": "#f6f1e6",
+  "bg_mid": "#ede6d6",
+  "bg_end": "#e5ddcb",
+  "accent_color": "#a64635"
+}

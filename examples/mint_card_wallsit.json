@@ -1,0 +1,43 @@
+{
+  "theme": "mint-card",
+  "brand": "循证营养 · 每日健康科普",
+  "top_tag": "心血管实用知识",
+  "title_accent": "靠墙静蹲",
+  "title_line1_rest": "降血压",
+  "title_line2": "幅度接近跑步的两倍",
+  "sub_capsule": "2023 英国运动医学杂志 · 270 项 RCT · 15,827 人汇总",
+  "compare_bar_title": "静息收缩压平均降幅实测对比",
+  "left_stat": {
+    "title": "靠墙静蹲（等长抗阻）",
+    "badge": "降压效果排第 1",
+    "value": "-8.24",
+    "unit": "mmHg"
+  },
+  "right_stat": {
+    "title": "传统有氧（跑步）",
+    "badge": "降幅约减半",
+    "value": "-4.49",
+    "unit": "mmHg"
+  },
+  "center_image": "",
+  "steps_bar_title": "居家零门槛怎么练",
+  "steps": [
+    {
+      "num": "01",
+      "title": "动作要点",
+      "desc": "后背紧贴墙面，双脚微宽于肩，屈膝下蹲保持呼吸平顺不憋气。"
+    },
+    {
+      "num": "02",
+      "title": "黄金频次",
+      "desc": "每次练 4 组，每组 1 到 2 分钟，组间休息 2 分钟，每周练 3 次。"
+    },
+    {
+      "num": "03",
+      "title": "安全边界",
+      "desc": "膝盖无伤痛门槛极低；高血压人群请遵医嘱服药，运动作辅助。"
+    }
+  ],
+  "footer_left": "文献来源：Edwards et al., British Journal of Sports Medicine (2023)",
+  "footer_right": "建议收藏 · 每天 8 分钟在家可练"
+}
